@@ -1,7 +1,7 @@
 // Signup form with username, email and password.
 // The username is sent as metadata and the database trigger creates the profile.
 import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { useAuth } from '../AuthContext';
 import Logo from '../components/Logo';
@@ -9,6 +9,10 @@ import Logo from '../components/Logo';
 function SignupPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Where to go after signup (e.g. a shared /join/CODE link), otherwise the start page
+  const from = location.state && location.state.from ? location.state.from : '/';
 
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -17,9 +21,9 @@ function SignupPage() {
   const [infoMessage, setInfoMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Already logged in? Go to the games list.
+  // Already logged in? Go on.
   if (user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={from} replace />;
   }
 
   async function handleSubmit(event) {
@@ -80,7 +84,7 @@ function SignupPage() {
       return;
     }
 
-    navigate('/');
+    navigate(from, { replace: true });
   }
 
   return (
@@ -134,7 +138,7 @@ function SignupPage() {
       </form>
 
       <p className="center-text">
-        Har du redan ett konto? <Link to="/login">Logga in</Link>
+        Har du redan ett konto? <Link to="/login" state={{ from: from }}>Logga in</Link>
       </p>
     </div>
   );

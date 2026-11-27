@@ -1,15 +1,21 @@
-// Admin page for one game: add, edit and delete challenge cards,
-// finish the game, reset the game or delete it.
+// Manage one game (for the person who created it, or an admin):
+// share the code, add/edit/delete cards, remove players,
+// finish, reset or delete the game.
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
+import { useAuth } from '../AuthContext';
+import JoinCodeBox from '../components/JoinCodeBox';
+import { gameErrorMessage } from '../gameCode';
 
-function AdminGamePage() {
+function ManageGamePage() {
   const { gameId } = useParams();
   const navigate = useNavigate();
+  const { user, isAdmin } = useAuth();
 
   const [game, setGame] = useState(null);
   const [challenges, setChallenges] = useState([]);
+  const [players, setPlayers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [infoMessage, setInfoMessage] = useState('');
@@ -26,7 +32,7 @@ function AdminGamePage() {
   async function loadGame() {
     const { data, error } = await supabase
       .from('games')
-      .select('id, name, status')
+      .select('id, name, status, join_code, created_by')
       .eq('id', gameId)
       .maybeSingle();
 
@@ -51,11 +57,26 @@ function AdminGamePage() {
     setChallenges(data);
   }
 
+  async function loadPlayers() {
+    const { data, error } = await supabase
+      .from('game_members')
+      .select('user_id, joined_at, removed_at, profiles (username)')
+      .eq('game_id', gameId)
+      .order('joined_at', { ascending: true });
+
+    if (error) {
+      setErrorMessage('Kunde inte hämta spelarna: ' + error.message);
+      return;
+    }
+    setPlayers(data);
+  }
+
   useEffect(() => {
     async function loadEverything() {
       setLoading(true);
       await loadGame();
       await loadChallenges();
+      await loadPlayers();
       setLoading(false);
     }
 
@@ -158,6 +179,49 @@ function AdminGamePage() {
     loadChallenges();
   }
 
+  // ---------- Players ----------
+
+  async function handleRemovePlayer(player) {
+    clearMessages();
+
+    const sure = window.confirm(
+      'Ta bort ' + player.profiles.username + ' från spelet? Deras poäng raderas och de kan inte gå med igen med koden.'
+    );
+    if (!sure) {
+      return;
+    }
+
+    const { error } = await supabase.rpc('remove_player', {
+      target_game: gameId,
+      target_user: player.user_id,
+    });
+
+    if (error) {
+      setErrorMessage(gameErrorMessage(error));
+      return;
+    }
+
+    setInfoMessage(player.profiles.username + ' är borttagen.');
+    loadPlayers();
+  }
+
+  async function handleRestorePlayer(player) {
+    clearMessages();
+
+    const { error } = await supabase.rpc('restore_player', {
+      target_game: gameId,
+      target_user: player.user_id,
+    });
+
+    if (error) {
+      setErrorMessage(gameErrorMessage(error));
+      return;
+    }
+
+    setInfoMessage(player.profiles.username + ' är tillbaka i spelet.');
+    loadPlayers();
+  }
+
   // ---------- Game actions ----------
 
   async function handleFinishGame() {
@@ -222,7 +286,7 @@ function AdminGamePage() {
       return;
     }
 
-    navigate('/admin');
+    navigate('/');
   }
 
   // ---------- Render ----------
@@ -236,16 +300,33 @@ function AdminGamePage() {
       <div className="page">
         <p className="center-text">Spelet finns inte.</p>
         <p className="center-text">
-          <Link to="/admin">Tillbaka till admin</Link>
+          <Link to="/">Tillbaka till startsidan</Link>
         </p>
       </div>
     );
   }
 
+  // Only the creator (or an admin) may manage the game.
+  // (The real protection is RLS in the database – this just hides the UI.)
+  if (game.created_by !== user.id && !isAdmin) {
+    return (
+      <div className="page">
+        <p className="center-text">Bara den som skapade spelet kan hantera det.</p>
+        <p className="center-text">
+          <Link to={'/game/' + gameId}>Tillbaka till spelet</Link>
+        </p>
+      </div>
+    );
+  }
+
+  const activePlayers = players.filter(function (player) {
+    return player.removed_at === null;
+  });
+
   return (
     <div className="page">
       <p>
-        <Link to="/admin">← Tillbaka till admin</Link>
+        <Link to={'/game/' + gameId}>← Tillbaka till spelet</Link>
       </p>
 
       <div className="game-header">
@@ -260,12 +341,11 @@ function AdminGamePage() {
       {errorMessage && <p className="error">{errorMessage}</p>}
       {infoMessage && <p className="info">{infoMessage}</p>}
 
+      <JoinCodeBox code={game.join_code} />
+
       <div className="section">
         <h2>Spelet</h2>
         <div className="admin-buttons">
-          <button className="button-secondary" onClick={() => navigate('/game/' + gameId)}>
-            Visa som spelare
-          </button>
           {game.status === 'active' && (
             <button className="button-primary" onClick={handleFinishGame}>
               Avsluta spel
@@ -355,8 +435,38 @@ function AdminGamePage() {
           );
         })}
       </div>
+
+      <div className="section">
+        <h2>Spelare ({activePlayers.length})</h2>
+        {players.length === 0 && <p className="center-text">Inga spelare ännu. Dela koden!</p>}
+
+        {players.map(function (player) {
+          const isOwner = player.user_id === game.created_by;
+          const isRemoved = player.removed_at !== null;
+
+          return (
+            <div key={player.user_id} className={isRemoved ? 'player-row player-removed' : 'player-row'}>
+              <span className="player-name">
+                {player.profiles ? player.profiles.username : 'Okänd'}
+                {isOwner && <span className="player-tag">Skapare</span>}
+                {isRemoved && <span className="player-tag">Borttagen</span>}
+              </span>
+              {!isOwner && !isRemoved && (
+                <button className="button-danger button-compact" onClick={() => handleRemovePlayer(player)}>
+                  Ta bort
+                </button>
+              )}
+              {isRemoved && (
+                <button className="button-secondary button-compact" onClick={() => handleRestorePlayer(player)}>
+                  Släpp in igen
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
-export default AdminGamePage;
+export default ManageGamePage;

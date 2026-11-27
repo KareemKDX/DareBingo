@@ -9,12 +9,14 @@ import ChallengeCard from '../components/ChallengeCard';
 import Leaderboard from '../components/Leaderboard';
 import WinnerBanner from '../components/WinnerBanner';
 import TopThree from '../components/TopThree';
+import JoinCodeBox from '../components/JoinCodeBox';
 
 function GamePage() {
   const { gameId } = useParams();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
 
   const [game, setGame] = useState(null);
+  const [isMember, setIsMember] = useState(false);
   const [challenges, setChallenges] = useState([]);
   const [myCompletedIds, setMyCompletedIds] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
@@ -25,7 +27,7 @@ function GamePage() {
   async function loadGame() {
     const { data, error } = await supabase
       .from('games')
-      .select('id, name, status')
+      .select('id, name, status, join_code, created_by')
       .eq('id', gameId)
       .maybeSingle();
 
@@ -34,6 +36,23 @@ function GamePage() {
       return;
     }
     setGame(data);
+  }
+
+  // Am I a player in this game? (An admin can look at any game without being in it.)
+  async function loadMembership() {
+    const { data, error } = await supabase
+      .from('game_members')
+      .select('user_id')
+      .eq('game_id', gameId)
+      .eq('user_id', user.id)
+      .is('removed_at', null)
+      .maybeSingle();
+
+    if (error) {
+      setErrorMessage('Kunde inte hämta ditt medlemskap: ' + error.message);
+      return;
+    }
+    setIsMember(data !== null);
   }
 
   async function loadChallenges() {
@@ -90,6 +109,7 @@ function GamePage() {
     async function loadEverything() {
       setLoading(true);
       await loadGame();
+      await loadMembership();
       await loadChallenges();
       await loadMyCompletions();
       await loadLeaderboard();
@@ -177,18 +197,20 @@ function GamePage() {
     return <p className="center-text">Laddar spelet...</p>;
   }
 
+  // RLS hides games you are not in, so "not found" also means "not a member"
   if (!game) {
     return (
       <div className="page">
-        <p className="center-text">Spelet finns inte.</p>
+        <p className="center-text">Spelet finns inte, eller så är du inte med i det.</p>
         <p className="center-text">
-          <Link to="/">Tillbaka till spelen</Link>
+          Har du fått en kod? <Link to="/">Gå med på startsidan</Link>
         </p>
       </div>
     );
   }
 
   const isFinished = game.status === 'finished';
+  const canManage = game.created_by === user.id || isAdmin;
 
   // Add up my points
   let myPoints = 0;
@@ -211,6 +233,16 @@ function GamePage() {
           <span className="badge badge-active">Pågår</span>
         )}
       </div>
+
+      {canManage && (
+        <p>
+          <Link to={'/game/' + gameId + '/manage'} className="manage-link">
+            ⚙️ Hantera spel (kort, spelare, kod)
+          </Link>
+        </p>
+      )}
+
+      {!isMember && <p className="info">Du tittar som admin och är inte med i spelet, så du kan inte klara kort.</p>}
 
       {isFinished && <WinnerBanner winner={leaderboard[0]} currentUserId={user.id} />}
 
@@ -247,6 +279,9 @@ function GamePage() {
       </div>
 
       <Leaderboard rows={leaderboard} currentUserId={user.id} />
+
+      {/* Everyone in the game can invite friends */}
+      {isMember && <JoinCodeBox code={game.join_code} />}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 // Login form with email and password.
 import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import { useAuth } from '../AuthContext';
 import Logo from '../components/Logo';
@@ -8,15 +8,19 @@ import Logo from '../components/Logo';
 function LoginPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Where to go after login (e.g. a shared /join/CODE link), otherwise the start page
+  const from = location.state && location.state.from ? location.state.from : '/';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Already logged in? Go to the games list.
+  // Already logged in? Go on.
   if (user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={from} replace />;
   }
 
   async function handleSubmit(event) {
@@ -40,7 +44,7 @@ function LoginPage() {
       return;
     }
 
-    navigate('/');
+    navigate(from, { replace: true });
   }
 
   return (
@@ -81,7 +85,7 @@ function LoginPage() {
       </form>
 
       <p className="center-text">
-        Inget konto? <Link to="/signup">Registrera dig</Link>
+        Inget konto? <Link to="/signup" state={{ from: from }}>Registrera dig</Link>
       </p>
     </div>
   );

@@ -994,6 +994,116 @@ button:disabled {
   flex-shrink: 0;
 }
 
+.button-compact {
+  padding: 8px 12px;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+/* ---------- Join codes ---------- */
+
+.join-code-input {
+  font-family: var(--font-fun);
+  font-size: 22px;
+  letter-spacing: 6px;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.join-code-input::placeholder {
+  font-family: var(--font-body);
+  font-size: 16px;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.join-code-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.join-code-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.join-code {
+  font-family: var(--font-fun);
+  font-size: 34px;
+  letter-spacing: 6px;
+  color: var(--purple);
+  user-select: all;
+}
+
+.join-code-buttons {
+  justify-content: center;
+}
+
+.join-code-copied {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--green-dark);
+}
+
+/* Small grey line under a game name in lists */
+.game-list-owner {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted-light);
+}
+
+.manage-link {
+  font-weight: 800;
+}
+
+/* ---------- Players (manage page) ---------- */
+
+.player-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.player-row:last-child {
+  border-bottom: none;
+}
+
+.player-name {
+  font-weight: 800;
+  word-break: break-word;
+}
+
+.player-tag {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.player-removed .player-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.player-removed .player-tag {
+  text-decoration: none;
+  display: inline-block;
+}
+
 /* ---------- Bigger screens ---------- */
 
 @media (min-width: 420px) {

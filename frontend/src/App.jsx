@@ -8,7 +8,8 @@ import SignupPage from './pages/SignupPage';
 import GamesPage from './pages/GamesPage';
 import GamePage from './pages/GamePage';
 import AdminPage from './pages/AdminPage';
-import AdminGamePage from './pages/AdminGamePage';
+import ManageGamePage from './pages/ManageGamePage';
+import JoinPage from './pages/JoinPage';
 
 function App() {
   return (
@@ -34,6 +35,26 @@ function App() {
           </ProtectedRoute>
         }
       />
+      {/* The page itself checks that you created the game (or are admin) */}
+      <Route
+        path="/game/:gameId/manage"
+        element={
+          <ProtectedRoute>
+            <Navbar />
+            <ManageGamePage />
+          </ProtectedRoute>
+        }
+      />
+      {/* Shared link: /join/K7MX4Q joins the game directly */}
+      <Route
+        path="/join/:code"
+        element={
+          <ProtectedRoute>
+            <Navbar />
+            <JoinPage />
+          </ProtectedRoute>
+        }
+      />
 
       <Route
         path="/admin"
@@ -41,15 +62,6 @@ function App() {
           <AdminRoute>
             <Navbar />
             <AdminPage />
-          </AdminRoute>
-        }
-      />
-      <Route
-        path="/admin/game/:gameId"
-        element={
-          <AdminRoute>
-            <Navbar />
-            <AdminGamePage />
           </AdminRoute>
         }
       />
